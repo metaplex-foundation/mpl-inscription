@@ -33,19 +33,20 @@ env:
 jobs:
   build_programs:
     name: Programs
-    uses: ./.github/workflows/build-programs.yml
-    secrets: inherit
+    uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@e254cd631b3f153962713348579b5080ccc74cd2 # v2.1.1
+    permissions:
+      contents: read
 
-  build_rust_client:
-    name: Rust Client
-    uses: ./.github/workflows/build-rust-client.yml
-    secrets: inherit
-
+  # The shared test-rust-client workflow runs cargo clippy (--all-features) on
+  # the client before its tests, which replaces the old build-rust-client job.
   test_rust_client:
     name: Rust Client
-    needs: [build_programs, build_rust_client]
-    uses: ./.github/workflows/test-rust-client.yml
-    secrets: inherit
+    needs: build_programs
+    uses: metaplex-foundation/actions/.github/workflows/test-rust-client.yml@e254cd631b3f153962713348579b5080ccc74cd2 # v2.1.1
+    permissions:
+      contents: read
+    with:
+      features: --all-features
 
   publish_crate:
     name: Rust Client / Publish Crate
