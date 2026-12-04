@@ -316,31 +316,55 @@ fn extract_verified_build_instruction(
         .into());
     }
 
-    // The otter-verify build record is per-program (its PDA is derived from the
-    // program address), so the program being upgraded must appear in the
-    // instruction's accounts. This rejects a record exported for a different
-    // program.
-    let references_program = instruction
-        .accounts
-        .iter()
-        .any(|meta| &meta.pubkey == expected_program);
-    if !references_program {
+    // Positional check: otter-verify's Initialize and Update read their accounts
+    // in declaration order -- build_params, authority, program_address,
+    // system_program -- and ignore anything after them. Matching an account at
+    // any position would let a tampered export for another program append the
+    // upgraded program as an unused trailing account, so pin each slot instead:
+    //   0: the build-record PDA ["otter_verify", uploader, program]
+    //   1: the uploader vault, as a signer
+    //   2: the program being upgraded
+    let (expected_build_params, _) = Pubkey::find_program_address(
+        &[
+            b"otter_verify",
+            expected_uploader.as_ref(),
+            expected_program.as_ref(),
+        ],
+        &otter_verify,
+    );
+    let account_at = |index: usize| {
+        instruction.accounts.get(index).ok_or_else(|| {
+            format!(
+                "verified-build instruction has {} accounts, expected at least 4",
+                instruction.accounts.len()
+            )
+        })
+    };
+    let build_params = account_at(0)?;
+    if build_params.pubkey != expected_build_params {
         return Err(format!(
-            "verified-build instruction does not reference the upgraded program {expected_program}"
+            "verified-build instruction writes build record {} not {expected_build_params} (the record for uploader {expected_uploader} and program {expected_program})",
+            build_params.pubkey
         )
         .into());
     }
-
-    let signs = instruction
-        .accounts
-        .iter()
-        .any(|meta| &meta.pubkey == expected_uploader && meta.is_signer);
-    if !signs {
+    let authority = account_at(1)?;
+    if &authority.pubkey != expected_uploader || !authority.is_signer {
         return Err(format!(
-            "verified-build instruction does not require uploader {expected_uploader} as a signer"
+            "verified-build instruction does not require uploader {expected_uploader} as the signing authority (found {})",
+            authority.pubkey
         )
         .into());
     }
+    let program_address = account_at(2)?;
+    if &program_address.pubkey != expected_program {
+        return Err(format!(
+            "verified-build instruction targets program {} not the upgraded program {expected_program}",
+            program_address.pubkey
+        )
+        .into());
+    }
+    account_at(3)?;
 
     Ok(instruction)
 }
