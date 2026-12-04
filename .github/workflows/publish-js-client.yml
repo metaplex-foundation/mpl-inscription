@@ -33,14 +33,18 @@ env:
 jobs:
   build_programs:
     name: Programs
-    uses: ./.github/workflows/build-programs.yml
-    secrets: inherit
+    uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@e254cd631b3f153962713348579b5080ccc74cd2 # v2.1.1
+    permissions:
+      contents: read
 
   test_js:
     name: JS client
     needs: build_programs
-    uses: ./.github/workflows/test-js-client.yml
-    secrets: inherit
+    uses: metaplex-foundation/actions/.github/workflows/test-js-client.yml@e254cd631b3f153962713348579b5080ccc74cd2 # v2.1.1
+    permissions:
+      contents: read
+    with:
+      node_matrix: '["16.x", "18.x"]'
 
   publish_js:
     name: JS client / Publish
