@@ -1,9 +1,10 @@
-use borsh::{BorshDeserialize, BorshSerialize};
+use borsh::BorshDeserialize;
 use mpl_utils::{assert_derivation, assert_signer, create_or_allocate_account_raw};
 use solana_program::{
     account_info::AccountInfo, entrypoint::ProgramResult, program::invoke,
-    program_memory::sol_memcpy, rent::Rent, system_instruction, system_program, sysvar::Sysvar,
+    program_memory::sol_memcpy, rent::Rent, sysvar::Sysvar,
 };
+use solana_system_interface::{instruction as system_instruction, program as system_program};
 
 use crate::{
     error::MplInscriptionError,
@@ -114,7 +115,7 @@ pub(crate) fn process_initialize<'a>(accounts: &'a [AccountInfo<'a>]) -> Program
         .checked_add(1)
         .ok_or(MplInscriptionError::NumericalOverflow)?;
 
-    let serialized_metadata = &inscription_metadata.try_to_vec()?;
+    let serialized_metadata = &borsh::to_vec(&inscription_metadata)?;
 
     // Initialize the inscription metadata account.
     create_or_allocate_account_raw(
@@ -132,26 +133,30 @@ pub(crate) fn process_initialize<'a>(accounts: &'a [AccountInfo<'a>]) -> Program
     )?;
 
     // Write the inscription metadata to the metadata account.
-    sol_memcpy(
-        &mut ctx
-            .accounts
-            .inscription_metadata_account
-            .try_borrow_mut_data()?,
-        serialized_metadata,
-        serialized_metadata.len(),
-    );
+    unsafe {
+        sol_memcpy(
+            &mut ctx
+                .accounts
+                .inscription_metadata_account
+                .try_borrow_mut_data()?,
+            serialized_metadata,
+            serialized_metadata.len(),
+        )
+    };
 
-    let serialized_shard = &shard.try_to_vec()?;
+    let serialized_shard = &borsh::to_vec(&shard)?;
 
     // Write the shard data back to the shard account.
-    sol_memcpy(
-        &mut ctx
-            .accounts
-            .inscription_shard_account
-            .try_borrow_mut_data()?,
-        serialized_shard,
-        serialized_shard.len(),
-    );
+    unsafe {
+        sol_memcpy(
+            &mut ctx
+                .accounts
+                .inscription_shard_account
+                .try_borrow_mut_data()?,
+            serialized_shard,
+            serialized_shard.len(),
+        )
+    };
 
     Ok(())
 }

@@ -2,8 +2,8 @@ use borsh::BorshDeserialize;
 use mpl_utils::{assert_derivation, assert_signer, resize_or_reallocate_account_raw};
 use solana_program::{
     account_info::AccountInfo, entrypoint::ProgramResult, program_memory::sol_memcpy,
-    system_program,
 };
+use solana_system_interface::program as system_program;
 
 use crate::{
     error::MplInscriptionError,
@@ -124,11 +124,13 @@ pub(crate) fn process_write_data<'a>(
     }
 
     // Write the inscription metadata to the metadata account.
-    sol_memcpy(
-        &mut ctx.accounts.inscription_account.try_borrow_mut_data()?[args.offset..],
-        &args.value,
-        args.value.len(),
-    );
+    unsafe {
+        sol_memcpy(
+            &mut ctx.accounts.inscription_account.try_borrow_mut_data()?[args.offset..],
+            &args.value,
+            args.value.len(),
+        )
+    };
 
     Ok(())
 }

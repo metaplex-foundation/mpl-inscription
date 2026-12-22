@@ -1,9 +1,8 @@
-use borsh::BorshSerialize;
 use mpl_utils::{assert_derivation, create_or_allocate_account_raw};
 use solana_program::{
     account_info::AccountInfo, entrypoint::ProgramResult, program_memory::sol_memcpy,
-    system_program,
 };
+use solana_system_interface::program as system_program;
 
 use crate::{
     error::MplInscriptionError,
@@ -50,7 +49,7 @@ pub(crate) fn process_create_shard<'a>(
         ..InscriptionShard::default()
     };
 
-    let serialized_data = &shard.try_to_vec()?;
+    let serialized_data = &borsh::to_vec(&shard)?;
 
     // Create the account.
     create_or_allocate_account_raw(
@@ -69,11 +68,13 @@ pub(crate) fn process_create_shard<'a>(
     )?;
 
     // Write the data.
-    sol_memcpy(
-        &mut ctx.accounts.shard_account.data.borrow_mut(),
-        serialized_data,
-        serialized_data.len(),
-    );
+    unsafe {
+        sol_memcpy(
+            &mut ctx.accounts.shard_account.data.borrow_mut(),
+            serialized_data,
+            serialized_data.len(),
+        )
+    };
 
     Ok(())
 }

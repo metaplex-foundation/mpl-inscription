@@ -1,9 +1,9 @@
-use borsh::{BorshDeserialize, BorshSerialize};
+use borsh::BorshDeserialize;
 use mpl_utils::{assert_signer, resize_or_reallocate_account_raw};
 use solana_program::{
     account_info::AccountInfo, entrypoint::ProgramResult, program_memory::sol_memcpy,
-    system_program,
 };
+use solana_system_interface::program as system_program;
 
 use crate::{
     error::MplInscriptionError,
@@ -62,7 +62,7 @@ pub(crate) fn process_add_authority<'a>(
         .push(args.new_authority);
 
     // Write the updated inscription metadata account back to the account.
-    let serialized_data = inscription_metadata.try_to_vec()?;
+    let serialized_data = borsh::to_vec(&inscription_metadata)?;
 
     // Resize the account to fit the new authority.
     resize_or_reallocate_account_raw(
@@ -73,14 +73,16 @@ pub(crate) fn process_add_authority<'a>(
     )?;
 
     // Write the inscription metadata to the metadata account.
-    sol_memcpy(
-        &mut ctx
-            .accounts
-            .inscription_metadata_account
-            .try_borrow_mut_data()?,
-        &serialized_data,
-        serialized_data.len(),
-    );
+    unsafe {
+        sol_memcpy(
+            &mut ctx
+                .accounts
+                .inscription_metadata_account
+                .try_borrow_mut_data()?,
+            &serialized_data,
+            serialized_data.len(),
+        )
+    };
 
     Ok(())
 }

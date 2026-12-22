@@ -3,8 +3,8 @@ use mpl_utils::{assert_derivation, assert_signer, resize_or_reallocate_account_r
 use solana_program::{
     account_info::AccountInfo,
     entrypoint::{ProgramResult, MAX_PERMITTED_DATA_INCREASE},
-    system_program,
 };
+use solana_system_interface::program as system_program;
 
 use crate::{
     error::MplInscriptionError,
