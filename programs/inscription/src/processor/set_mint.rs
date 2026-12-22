@@ -1,8 +1,7 @@
-use borsh::{BorshDeserialize, BorshSerialize};
+use borsh::BorshDeserialize;
 
 use mpl_utils::{
     assert_derivation, assert_owner_in, assert_signer, resize_or_reallocate_account_raw,
-    token::SPL_TOKEN_PROGRAM_IDS,
 };
 use solana_program::{
     account_info::AccountInfo, entrypoint::ProgramResult, program_memory::sol_memcpy,
@@ -11,14 +10,14 @@ use solana_program::{
 use crate::{
     error::MplInscriptionError,
     instruction::accounts::SetMintAccounts,
-    state::{InscriptionMetadata, Key, PREFIX},
+    state::{InscriptionMetadata, Key, PREFIX, SPL_TOKEN_PROGRAM_IDS},
 };
 
 pub(crate) fn process_set_mint<'a>(accounts: &'a [AccountInfo<'a>]) -> ProgramResult {
     let ctx = &SetMintAccounts::context(accounts)?;
 
     // Check that the system program is correct.
-    if ctx.accounts.system_program.key != &solana_program::system_program::ID {
+    if ctx.accounts.system_program.key != &solana_system_interface::program::ID {
         return Err(MplInscriptionError::InvalidSystemProgram.into());
     }
 
@@ -78,7 +77,7 @@ pub(crate) fn process_set_mint<'a>(accounts: &'a [AccountInfo<'a>]) -> ProgramRe
 
     inscription_metadata.mint = Some(*ctx.accounts.mint_account.key);
 
-    let serialized_metadata = &inscription_metadata.try_to_vec()?;
+    let serialized_metadata = &borsh::to_vec(&inscription_metadata)?;
 
     resize_or_reallocate_account_raw(
         ctx.accounts.inscription_metadata_account,
@@ -88,14 +87,16 @@ pub(crate) fn process_set_mint<'a>(accounts: &'a [AccountInfo<'a>]) -> ProgramRe
     )?;
 
     // Write the inscription metadata to the metadata account.
-    sol_memcpy(
-        &mut ctx
-            .accounts
-            .inscription_metadata_account
-            .try_borrow_mut_data()?,
-        serialized_metadata,
-        serialized_metadata.len(),
-    );
+    unsafe {
+        sol_memcpy(
+            &mut ctx
+                .accounts
+                .inscription_metadata_account
+                .try_borrow_mut_data()?,
+            serialized_metadata,
+            serialized_metadata.len(),
+        )
+    };
 
     Ok(())
 }

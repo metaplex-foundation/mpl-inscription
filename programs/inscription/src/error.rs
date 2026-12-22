@@ -1,9 +1,6 @@
 use num_derive::FromPrimitive;
-use solana_program::{
-    decode_error::DecodeError,
-    msg,
-    program_error::{PrintProgramError, ProgramError},
-};
+use num_traits::FromPrimitive;
+use solana_program::{msg, program_error::ProgramError};
 use thiserror::Error;
 
 #[derive(Error, Clone, Debug, Eq, PartialEq, FromPrimitive)]
@@ -85,20 +82,19 @@ pub enum MplInscriptionError {
     InvalidInscriptionMetadataAccount,
 }
 
-impl PrintProgramError for MplInscriptionError {
-    fn print<E>(&self) {
-        msg!(&self.to_string());
-    }
-}
-
 impl From<MplInscriptionError> for ProgramError {
     fn from(e: MplInscriptionError) -> Self {
         ProgramError::Custom(e as u32)
     }
 }
 
-impl<T> DecodeError<T> for MplInscriptionError {
-    fn type_of() -> &'static str {
-        "Mpl Json Error"
+/// Log a readable message for an error returned by the program.
+pub(crate) fn print_error(error: &ProgramError) {
+    match error {
+        ProgramError::Custom(code) => match MplInscriptionError::from_u32(*code) {
+            Some(error) => msg!("{}", error),
+            None => msg!("Error: Unknown"),
+        },
+        error => msg!("Error: {}", error),
     }
 }

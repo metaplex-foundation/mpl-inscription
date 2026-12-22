@@ -7,6 +7,12 @@ pub const ASSOCIATION: &str = "Association";
 pub const SHARD_COUNT: u8 = 32;
 pub const SHARD_PREFIX: &str = "Shard";
 
+/// The SPL Token and Token-2022 program IDs.
+pub static SPL_TOKEN_PROGRAM_IDS: [Pubkey; 2] = [
+    solana_program::pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
+    solana_program::pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"),
+];
+
 #[repr(C)]
 #[derive(Clone, BorshSerialize, BorshDeserialize, Debug, PartialEq, Eq)]
 pub enum Key {
